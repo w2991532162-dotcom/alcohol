@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mood Cocktail Maker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet">
+    <style>
+        body { 
+            background: #0f172a; 
+            color: white; 
+            font-family: 'Segoe UI', sans-serif; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh; 
+            margin: 0; 
+        }
+        .mobile-screen { 
+            width: 375px; 
+            height: 812px; 
+            background: linear-gradient(180deg, #1e1b4b 0%, #312e81 100%); 
+            border-radius: 40px; 
+            position: relative; 
+            overflow: hidden; 
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); 
+            border: 8px solid #1e293b; 
+        }
+        .page { 
+            position: absolute; 
+            inset: 0; 
+            padding: 24px; 
+            display: none; 
+        }
+        .page.active { 
+            display: flex; 
+            flex-direction: column; 
+        }
+        .glass-card { 
+            background: rgba(255, 255, 255, 0.05); 
+            backdrop-filter: blur(12px); 
+            border: 1px solid rgba(255, 255, 255, 0.1); 
+            border-radius: 20px; 
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); 
+        }
+        .mood-btn.selected { 
+            background: rgba(99, 102, 241, 0.3); 
+            border-color: #818cf8; 
+            transform: scale(0.95); 
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.4); 
+        }
+        .wizard-glow { 
+            filter: drop-shadow(0 0 15px rgba(129, 140, 248, 0.6)); 
+            animation: float 3s ease-in-out infinite; 
+        }
+        @keyframes float { 
+            0%, 100% { transform: translateY(0); } 
+            50% { transform: translateY(-10px); } 
+        }
+        @keyframes sparkle {
+            0%, 100% { opacity: 0; transform: scale(0); }
+            50% { opacity: 1; transform: scale(1); }
+        }
+        @keyframes pour {
+            0% { transform: translateY(-50px) rotate(0deg); }
+            50% { transform: translateY(10px) rotate(-30deg); }
+            100% { transform: translateY(-50px) rotate(0deg); }
+        }
+        @keyframes bubble {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-80px) scale(0.5); opacity: 0; }
+        }
+        .liquid { 
+            transition: all 2s ease; 
+        }
+        .calendar-grid div { 
+            height: 40px; 
+            display: flex; 
+            flex-direction: column;
+            align-items: center; 
+            justify-content: center; 
+            font-size: 12px; 
+            border-radius: 8px; 
+        }
+        .has-entry { 
+            background: rgba(129, 140, 248, 0.2); 
+            border: 1px solid rgba(129, 140, 248, 0.4); 
+            cursor: pointer; 
+        }
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: sparkle 2s ease-in-out infinite;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .cocktail-emoji {
+            font-size: 14px;
+            line-height: 1;
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-overlay.active {
+            display: flex;
+        }
+        .modal-content-custom {
+            width: 320px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="mobile-screen">
+    <div id="page1" class="page active animate__animated animate__fadeIn">
+        <div class="flex flex-col h-full">
+            <div class="flex justify-between items-center mt-4 mb-6">
+                <h1 class="text-2xl font-bold">心情特调</h1>
+                <button onclick="goToLibrary()" class="w-10 h-10 glass-card flex items-center justify-center hover:bg-white/10 transition-all">
+                    <svg t="1775716939284" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="24" height="24">
+                        <path d="M678.5 413.8h-40v-0.2l-0.2 0.2-33-27.7-33 27.7-0.2-0.2v0.2h-40v-200H289.5c-30.3 0-55 24.7-55 55v480.1c15.5-11.1 34.5-17.6 55-17.6h530.9V213.8H678.5v200z" fill="white"/>
+                        <path d="M309.5 751.3h-40c-30.3 0-55 24.7-55 55s24.7 55 55 55v-0.1h40v0.1h462.7c-11.1-15.5-17.6-34.5-17.6-55s6.5-39.5 17.6-55H309.5z" fill="white"/>
+                        <path d="M269.3 153.8c-52.3 0.1-94.9 42.7-94.9 95v560c1.3 51.3 43.4 92.6 95 92.6h570.9v-40.8c-17.6-3-32.3-14.3-40-29.8-3.7-7.4-5.8-15.7-5.8-24.4s2.1-17.1 5.8-24.4c7.7-15.4 22.4-26.8 40-29.8V153.8h-571z m349.2 40h20V362l-32.2-27-0.9-0.9-0.1 0.1-0.1-0.1-0.9 0.9-32.2 27V193.8h46.4z m153.7 667.5H309.5v-0.1h-40v0.1c-30.3 0-55-24.7-55-55s24.7-55 55-55h502.7c-11.1 15.5-17.6 34.5-17.6 55s6.5 39.5 17.6 55z m28.1-150H269.5c-20.5 0-39.5 6.5-55 17.6V248.8c0-30.3 24.7-55 55-55H532v220h40v-0.2l0.2 0.2 33-27.7 33 27.7 0.2-0.2v0.2h40v-220h121.9v517.5z" fill="white"/>
+                    </svg>
+                </button>
+            </div>
+            <p class="text-indigo-200 text-sm mb-6">选择你的今日心情，生成专属魔法饮品</p>
+            
+            <div class="flex-1 overflow-y-auto no-scrollbar">
+                <div class="grid grid-cols-2 gap-4" id="moodGrid"></div>
+            </div>
+
+            <button onclick="toAnimation()" id="startBtn" class="h-14 bg-indigo-500 hover:bg-indigo-400 rounded-full font-bold shadow-lg shadow-indigo-500/30 transition-all disabled:cursor-not-allowed mb-4" disabled>
+                开始调制 🔮
+            </button>
+        </div>
+    </div>
+
+    <div id="page2" class="page animate__animated">
+        <div class="flex flex-col h-full items-center justify-center relative">
+            <div class="w-[300px] h-[350px] relative flex flex-col items-center justify-center" id="animationContainer">
+                <div class="wizard-glow mb-4" id="wizard">
+                    <svg width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="1.5">
+                        <path d="M12 2L4 20C4 20 12 18 20 20L12 2Z" />
+                        <circle cx="12" cy="12" r="3" />
+                        <circle cx="8" cy="18" r="2" />
+                        <circle cx="16" cy="18" r="2" />
+                    </svg>
+                </div>
+                
+                <div id="potionBottle" style="animation: pour 4s ease-in-out infinite; animation-delay: 0.5s;">
+                    <svg width="40" height="60" viewBox="0 0 40 60" fill="none">
+                        <rect x="14" y="0" width="12" height="15" rx="2" fill="#4a5568"/>
+                        <path d="M10 15 L10 55 Q10 60 20 60 Q30 60 30 55 L30 15 Z" fill="url(#potionGradient)"/>
+                        <defs>
+                            <linearGradient id="potionGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" style="stop-color:#818cf8"/>
+                                <stop offset="100%" style="stop-color:#c084fc"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+
+                <div class="relative w-36 h-44 border-b-4 border-l-4 border-r-4 border-indigo-200/30 rounded-b-full mt-4">
+                    <div id="liquidFill" class="absolute bottom-0 left-0 right-0 h-0 bg-gradient-to-t from-pink-500 to-indigo-400 opacity-80 rounded-b-full liquid"></div>
+                    <div id="bubblesContainer" class="absolute inset-0 overflow-hidden rounded-b-full"></div>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-20"></span>
+                    </div>
+                </div>
+                
+                <div id="starsContainer" class="absolute inset-0 pointer-events-none"></div>
+                <p class="mt-8 text-indigo-200 animate-pulse" id="animationText">正在提取情绪精华...</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="page3" class="page animate__animated">
+        <div class="flex flex-col h-full">
+            <div class="flex justify-between items-center mt-4 mb-4">
+                <button onclick="resetAndGoHome()" class="text-indigo-300 text-xl">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 12H5M12 19l-7-7 7-7"/>
+                    </svg>
+                </button>
+                <div class="flex-1 text-center">
+                    <h2 id="cocktailName" class="text-3xl font-serif italic text-indigo-100 mb-3"></h2>
+                </div>
+                <div class="w-10"></div>
+            </div>
+            <div id="moodTags" class="flex justify-center gap-2 mb-6 flex-wrap"></div>
+
+            <div class="flex justify-center mb-6">
+                <div class="w-72 h-80 glass-card flex items-center justify-center relative overflow-hidden" id="cocktailGlassContainer"></div>
+            </div>
+
+            <p id="cocktailDesc" class="text-sm text-indigo-200 px-4 text-center leading-relaxed mb-6"></p>
+
+            <textarea id="notesInput" placeholder="记录下这一刻的感受..." class="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-sm focus:outline-none focus:border-indigo-400 h-24 mb-4 text-white"></textarea>
+
+            <button onclick="saveToLibrary()" class="h-14 bg-white text-indigo-900 rounded-full font-bold shadow-xl transition-all active:scale-95">
+                存入我的酒馆藏书馆 💾
+            </button>
+            
+            <div class="flex justify-between mt-4 mb-4">
+                <button onclick="resetAndGoHome()" class="text-indigo-300">
+                    <svg t="1775716882029" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="24" height="24">
+                        <path d="M511.582491 63.413262C265.134543 63.413262 64.62588 263.921925 64.62588 510.369873s200.508663 446.957635 446.957635 446.957635 446.957635-200.508663 446.957635-446.957635S758.031463 63.413262 511.582491 63.413262zM509.001713 751.859903c-98.517781 0-182.467775-62.623269-214.771505-150.056598l0.327458-0.134053c-2.007727-4.036943-3.38305-8.422833-3.38305-13.237489 0-16.647145 13.494339-30.142507 30.142507-30.142507 13.389962 0 24.358781 8.877181 28.2893 20.955264l0.422625-0.172939c23.269983 65.442478 85.645612 112.503307 158.972665 112.503307 93.106538 0 168.845523-75.738985 168.845523-168.845523s-75.738985-168.845523-168.845523-168.845523c-20.432355 0-39.874149 3.980661-58.013275 10.66899l21.248953 40.742936c2.486634 2.677992 4.0175 6.2831 4.0175 10.243295 0 8.417717-8.404414 14.921851-15.365966 15.07023-0.102331 0-0.206708 0-0.309038 0-0.220011 0-0.427742 0-0.647753-0.013303l-150.579507-6.463202c-5.372358-0.234337-10.229992-3.310396-12.716626-8.093329-2.486634-4.76963-2.236947-10.509355 0.647753-15.055904l80.890308-127.179564c2.8847-4.533246 8.006348-7.151887 13.365402-6.960529 5.372358 0.234337 10.227945 3.312442 12.71458 8.095375l18.580171 35.625382c26.629497-10.855232 55.683207-16.963347 86.168522-16.963347 126.338407 0 229.130537 102.791108 229.130537 229.130537S635.340119 751.859903 509.001713 751.859903z" fill="currentColor"/>
+                    </svg>
+                </button>
+                <button onclick="goToLibrary()" class="text-indigo-300">
+                    <svg t="1775716939284" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="24" height="24">
+                        <path d="M678.5 413.8h-40v-0.2l-0.2 0.2-33-27.7-33 27.7-0.2-0.2v0.2h-40v-200H289.5c-30.3 0-55 24.7-55 55v480.1c15.5-11.1 34.5-17.6 55-17.6h530.9V213.8H678.5v200z" fill="currentColor"/>
+                        <path d="M309.5 751.3h-40c-30.3 0-55 24.7-55 55s24.7 55 55 55v-0.1h40v0.1h462.7c-11.1-15.5-17.6-34.5-17.6-55s6.5-39.5 17.6-55H309.5z" fill="currentColor"/>
+                        <path d="M269.3 153.8c-52.3 0.1-94.9 42.7-94.9 95v560c1.3 51.3 43.4 92.6 95 92.6h570.9v-40.8c-17.6-3-32.3-14.3-40-29.8-3.7-7.4-5.8-15.7-5.8-24.4s2.1-17.1 5.8-24.4c7.7-15.4 22.4-26.8 40-29.8V153.8h-571z m349.2 40h20V362l-32.2-27-0.9-0.9-0.1 0.1-0.1-0.1-0.9 0.9-32.2 27V193.8h46.4z m153.7 667.5H309.5v-0.1h-40v0.1c-30.3 0-55-24.7-55-55s24.7-55 55-55h502.7c-11.1 15.5-17.6 34.5-17.6 55s6.5 39.5 17.6 55z m28.1-150H269.5c-20.5 0-39.5 6.5-55 17.6V248.8c0-30.3 24.7-55 55-55H532v220h40v-0.2l0.2 0.2 33-27.7 33 27.7 0.2-0.2v0.2h40v-220h121.9v517.5z" fill="currentColor"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="page4" class="page animate__animated">
+        <div class="flex flex-col h-full">
+            <div class="flex justify-between items-center mt-4 mb-6">
+                <button onclick="goBackFromLibrary()" class="text-indigo-300 text-xl">←</button>
+                <h2 class="text-xl font-bold text-white">酒馆藏书馆</h2>
+                <div class="w-10"></div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto no-scrollbar" id="libraryList"></div>
+            
+            <div class="mt-6 mb-8 flex justify-center">
+                <button onclick="resetAndGoHome()" class="text-indigo-300 flex items-center gap-2 glass-card px-8 py-4 rounded-full hover:bg-white/10 transition-all">
+                    <svg t="1775717107660" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="24" height="24">
+                        <path d="M900.745478 430.904767l-330.418307-308.008394c-16.679524-19.033077-40.82902-29.982212-66.411112-29.982212-25.172779 0-49.322274 10.846807-65.2855 28.8566L120.491656 430.802438c-15.860897 16.270211-20.465674 39.805736-11.665434 60.783052 8.80024 20.977316 29.163585 34.075347 51.880484 34.075347l28.651944 0 0 314.148096c0 48.708304 38.987109 88.309383 87.695413 88.309383l136.608374 0c17.702808 0 33.461377-14.325972 33.461377-32.02878L447.123813 687.032677c0-8.902568 5.832717-16.781853 14.735285-16.781853l96.393325 0c8.902568 0 15.656241 7.981613 15.656241 16.781853l0 208.954532c0 17.805136 14.837614 32.02878 32.540422 32.02878l136.608374 0c48.708304 0 88.616369-39.498751 88.616369-88.309383l0-314.148096 28.549615 0c22.61457 0 42.977915-13.098031 51.778155-33.973019C921.006495 470.812831 916.504047 447.174978 900.745478 430.904767L900.745478 430.904767 900.745478 430.904767M900.745478 430.904767 900.745478 430.904767z" fill="currentColor"/>
+                    </svg>
+                    <span>再来一杯</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="detailModal">
+    <div class="glass-card modal-content-custom p-6 animate__animated animate__zoomIn">
+        <div class="text-center mb-4">
+            <div id="modalGlassContainer" class="w-48 h-56 mx-auto mb-4"></div>
+            <h3 id="modalName" class="text-2xl font-serif italic text-indigo-100 mb-3"></h3>
+            <div id="modalTags" class="flex justify-center gap-2 mb-4 flex-wrap"></div>
+        </div>
+        <div class="space-y-3">
+            <div>
+                <span class="text-indigo-300 text-xs font-medium">描述</span>
+                <p id="modalDesc" class="text-sm text-white/80 mt-1"></p>
+            </div>
+            <div>
+                <span class="text-indigo-300 text-xs font-medium">我的笔记</span>
+                <p id="modalNotes" class="text-sm text-white/80 mt-1"></p>
+            </div>
+        </div>
+        <button onclick="closeModal()" class="w-full mt-6 h-12 bg-white/10 hover:bg-white/20 rounded-xl font-medium transition-all">
+            关闭
+        </button>
+    </div>
+</div>
+
+<script>
+    const moods = [
+        { id: 'happy', emoji: '😊', title: '开心', desc: '心里暖洋洋的，好像世界都亮了~', color: '#FFD700', gradient: 'from-yellow-400 to-orange-500' },
+        { id: 'sad', emoji: '😢', title: '难过', desc: '今天有点沉重，想找个拥抱或安慰…', color: '#4A90D9', gradient: 'from-blue-600 to-indigo-800' },
+        { id: 'angry', emoji: '😡', title: '生气', desc: '心里有火，需要狠狠释放一下！', color: '#FF4444', gradient: 'from-red-600 to-red-900' },
+        { id: 'anxious', emoji: '😰', title: '焦虑', desc: '紧张不安，思绪乱飞，停不下来', color: '#9B59B6', gradient: 'from-purple-500 to-blue-400' },
+        { id: 'tired', emoji: '😴', title: '疲惫', desc: '身体空空的，什么都不想做', color: '#95A5A6', gradient: 'from-gray-500 to-slate-700' },
+        { id: 'romantic', emoji: '💕', title: '浪漫', desc: '柔情似水，心跳加速，期待浪漫…', color: '#FF69B4', gradient: 'from-pink-400 to-rose-600' },
+        { id: 'excited', emoji: '🤩', title: '兴奋', desc: '血液沸腾，对世界充满期待', color: '#FF6B35', gradient: 'from-orange-400 to-yellow-300' },
+        { id: 'calm', emoji: '😌', title: '平静', desc: '心里静静的，像午后的阳光轻轻落下', color: '#2ECC71', gradient: 'from-teal-400 to-emerald-600' }
+    ];
+
+    const cocktailNames = [
+        '星空漫步', '月光之吻', '晨曦微露', '夕阳余晖',
+        '梦境花园', '魔法森林', '海洋之心', '火焰之舞',
+        '天使之泪', '恶魔之饮', '极光传说', '彩虹尽头'
+    ];
+
+    const cocktailDescs = [
+        '这杯酒带着神秘的光芒，每一口都是惊喜~',
+        '柔和的口感，像云朵轻轻触碰舌尖...',
+        '热情与温柔的完美结合，让人欲罢不能！',
+        '清新脱俗，仿佛置身于大自然的怀抱~',
+        '浓郁的香气，带你进入梦幻的世界...'
+    ];
+
+    const animationTexts = [
+        '正在提取情绪精华...',
+        '巫师正在施展魔法...',
+        '调配神秘配方中...',
+        '等待奇迹发生...',
+        '最后一道工序...'
+    ];
+
+    const cocktailEmojis = ['🍸', '🍹', '🍷', '🥂', '🍾', '🥃', '🍶', '☕'];
+
+    const glassTypes = [
+        {
+            name: 'martini',
+            render: (color1, color2, idSuffix = '') => `
+                <svg viewBox="0 0 120 200" class="w-full h-full">
+                    <defs>
+                        <linearGradient id="g${idSuffix}" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:${color2}"/>
+                            <stop offset="100%" style="stop-color:${color1}"/>
+                        </linearGradient>
+                        <filter id="glow${idSuffix}">
+                            <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+                            <feMerge>
+                                <feMergeNode in="coloredBlur"/>
+                                <feMergeNode in="SourceGraphic"/>
+                            </feMerge>
+                        </filter>
+                    </defs>
+                    <path d="M10 60 L60 150 L110 60 Q110 55 60 55 Q10 55 10 60" fill="url(#g${idSuffix})" opacity="0.85" filter="url(#glow${idSuffix})"/>
+                    <path d="M10 60 L60 150 L110 60 Q110 55 60 55 Q10 55 10 60" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2"/>
+                    <rect x="56" y="150" width="8" height="35" fill="rgba(255,255,255,0.25)"/>
+                    <ellipse cx="60" cy="190" rx="22" ry="6" fill="rgba(255,255,255,0.35)"/>
+                    <ellipse cx="35" cy="90" rx="10" ry="6" fill="white" opacity="0.25"/>
+                    <circle cx="45" cy="100" r="2.5" fill="white" opacity="0.6">
+                        <animate attributeName="cy" values="130;80;130" dur="2.2s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="75" cy="95" r="2" fill="white" opacity="0.5">
+                        <animate attributeName="cy" values="125;75;125" dur="2.8s" repeatCount="indefinite"/>
+                    </circle>
+                </svg>
+            `
+        },
+        {
+            name: 'highball',
+            render: (color1, color2, idSuffix = '') => `
+                <svg viewBox="0 0 120 200" class="w-full h-full">
+                    <defs>
+                        <linearGradient id="g${idSuffix}" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:${color2}"/>
+                            <stop offset="100%" style="stop-color:${color1}"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M28 30 L28 170 Q28 175 32 175 L88 175 Q92 175 92 170 L92 30 Q92 28 88 28 L32 28 Q28 28 28 30" fill="rgba(255,255,255,0.08)"/>
+                    <path d="M31 35 L31 165 Q31 170 35 170 L85 170 Q89 170 89 165 L89 35 Q89 33 85 33 L35 33 Q31 33 31 35" fill="url(#g${idSuffix})" opacity="0.9"/>
+                    <path d="M28 30 L28 170 Q28 175 32 175 L88 175 Q92 175 92 170 L92 30 Q92 28 88 28 L32 28 Q28 28 28 30" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2"/>
+                    <rect x="35" y="40" width="50" height="3" fill="white" opacity="0.15"/>
+                    <rect x="35" y="80" width="50" height="2" fill="white" opacity="0.12"/>
+                    <rect x="35" y="120" width="50" height="2" fill="white" opacity="0.1"/>
+                    <circle cx="50" cy="130" r="3.5" fill="white" opacity="0.55">
+                        <animate attributeName="cy" values="155;70;155" dur="1.9s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="70" cy="140" r="2.8" fill="white" opacity="0.45">
+                        <animate attributeName="cy" values="160;65;160" dur="2.4s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="58" cy="115" r="2.2" fill="white" opacity="0.5">
+                        <animate attributeName="cy" values="145;60;145" dur="1.7s" repeatCount="indefinite"/>
+                    </circle>
+                </svg>
+            `
+        },
+        {
+            name: 'wine',
+            render: (color1, color2, idSuffix = '') => `
+                <svg viewBox="0 0 120 200" class="w-full h-full">
+                    <defs>
+                        <linearGradient id="g${idSuffix}" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:${color2}"/>
+                            <stop offset="100%" style="stop-color:${color1}"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M35 20 Q20 45 20 85 Q20 115 35 130 Q60 145 85 130 Q100 115 100 85 Q100 45 85 20 Q60 5 35 20" fill="rgba(255,255,255,0.08)"/>
+                    <path d="M35 55 Q25 75 25 95 Q25 110 38 122 Q60 132 82 122 Q95 110 95 95 Q95 75 85 55 Q60 48 35 55" fill="url(#g${idSuffix})" opacity="0.92"/>
+                    <path d="M35 20 Q20 45 20 85 Q20 115 35 130 Q60 145 85 130 Q100 115 100 85 Q100 45 85 20 Q60 5 35 20" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2"/>
+                    <rect x="57" y="130" width="6" height="50" fill="rgba(255,255,255,0.28)"/>
+                    <ellipse cx="60" cy="188" rx="23" ry="7" fill="rgba(255,255,255,0.38)"/>
+                    <ellipse cx="42" cy="75" rx="12" ry="7" fill="white" opacity="0.22"/>
+                    <circle cx="50" cy="90" r="2.2" fill="white" opacity="0.55">
+                        <animate attributeName="cy" values="105;75;105" dur="2.1s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="68" cy="85" r="1.8" fill="white" opacity="0.45">
+                        <animate attributeName="cy" values="100;70;100" dur="2.6s" repeatCount="indefinite"/>
+                    </circle>
+                </svg>
+            `
+        },
+        {
+            name: 'coupe',
+            render: (color1, color2, idSuffix = '') => `
+                <svg viewBox="0 0 120 200" class="w-full h-full">
+                    <defs>
+                        <linearGradient id="g${idSuffix}" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" style="stop-color:${color2}"/>
+                            <stop offset="100%" style="stop-color:${color1}"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M15 60 Q15 25 60 20 Q105 25 105 60 Q90 65 60 65 Q30 65 15 60" fill="rgba(255,255,255,0.08)"/>
+                    <path d="M25 68 Q25 45 60 42 Q95 45 95 68 Q80 78 60 80 Q40 78 25 68" fill="url(#g${idSuffix})" opacity="0.88"/>
+                    <path d="M15 60 Q15 25 60 20 Q105 25 105 60 Q90 65 60 65 Q30 65 15 60" fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="2"/>
+                    <rect x="56" y="65" width="8" height="50" fill="rgba(255,255,255,0.28)"/>
+                    <ellipse cx="60" cy="122" rx="21" ry="6.5" fill="rgba(255,255,255,0.38)"/>
+                    <ellipse cx="38" cy="58" rx="11" ry="6" fill="white" opacity="0.2"/>
+                    <circle cx="48" cy="62" r="2.8" fill="white" opacity="0.5">
+                        <animate attributeName="cy" values="72;50;72" dur="1.9s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="72" cy="65" r="2.3" fill="white" opacity="0.45">
+                        <animate attributeName="cy" values="75;52;75" dur="2.4s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="56" cy="68" r="2" fill="white" opacity="0.55">
+                        <animate attributeName="cy" values="78;55;78" dur="2.1s" repeatCount="indefinite"/>
+                    </circle>
+                </svg>
+            `
+        }
+    ];
+
+    let selectedMoods = [];
+    let savedCocktails = JSON.parse(localStorage.getItem('cocktails') || '[]');
+    let currentCocktail = null;
+
+    const moodGrid = document.getElementById('moodGrid');
+    moods.forEach(mood => {
+        const btn = document.createElement('div');
+        btn.className = 'glass-card p-4 flex flex-col items-center text-center cursor-pointer mood-btn';
+        btn.innerHTML = `
+            <span class="text-3xl mb-2">${mood.emoji}</span>
+            <span class="font-bold text-sm">${mood.title}</span>
+            <p class="text-[10px] text-indigo-200 mt-2 leading-tight">${mood.desc}</p>
+        `;
+        btn.onclick = () => toggleMood(btn, mood);
+        moodGrid.appendChild(btn);
+    });
+
+    function toggleMood(el, mood) {
+        const index = selectedMoods.findIndex(m => m.id === mood.id);
+        if (index > -1) {
+            selectedMoods.splice(index, 1);
+            el.classList.remove('selected');
+        } else {
+            selectedMoods.push(mood);
+            el.classList.add('selected');
+        }
+        document.getElementById('startBtn').disabled = selectedMoods.length === 0;
+    }
+
+    function goToPage(pageId) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(pageId).classList.add('active', 'animate__fadeIn');
+    }
+
+    function toAnimation() {
+        if (selectedMoods.length === 0) return;
+        goToPage('page2');
+        playAnimation();
+    }
+
+    function playAnimation() {
+        const liquid = document.getElementById('liquidFill');
+        const text = document.getElementById('animationText');
+        const bubblesContainer = document.getElementById('bubblesContainer');
+        const starsContainer = document.getElementById('starsContainer');
+
+        if (selectedMoods.length > 0) {
+            const color1 = selectedMoods[0].color;
+            const color2 = selectedMoods[selectedMoods.length - 1].color;
+            liquid.style.background = `linear-gradient(to top, ${color1}, ${color2})`;
+        }
+
+        for (let i = 0; i < 30; i++) {
+            setTimeout(() => {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.width = (Math.random() * 4 + 2) + 'px';
+                star.style.height = star.style.width;
+                star.style.animationDelay = Math.random() * 2 + 's';
+                starsContainer.appendChild(star);
+            }, i * 100);
+        }
+
+        let bubbleInterval = setInterval(() => {
+            const bubble = document.createElement('div');
+            bubble.style.cssText = `
+                position: absolute;
+                width: ${Math.random() * 10 + 5}px;
+                height: ${Math.random() * 10 + 5}px;
+                background: rgba(255, 255, 255, 0.6);
+                border-radius: 50%;
+                left: ${Math.random() * 80 + 10}%;
+                bottom: 10%;
+                animation: bubble 2s ease-out forwards;
+            `;
+            bubblesContainer.appendChild(bubble);
+            setTimeout(() => bubble.remove(), 2000);
+        }, 200);
+
+        let textIndex = 0;
+        let textInterval = setInterval(() => {
+            textIndex = (textIndex + 1) % animationTexts.length;
+            text.textContent = animationTexts[textIndex];
+        }, 1000);
+
+        setTimeout(() => {
+            liquid.style.height = '100%';
+        }, 500);
+
+        setTimeout(() => {
+            clearInterval(bubbleInterval);
+            clearInterval(textInterval);
+            toResult();
+        }, 5000);
+    }
+
+    function toResult() {
+        goToPage('page3');
+        
+        const name = cocktailNames[Math.floor(Math.random() * cocktailNames.length)];
+        const desc = cocktailDescs[Math.floor(Math.random() * cocktailDescs.length)];
+        const glassType = glassTypes[Math.floor(Math.random() * glassTypes.length)];
+        const cocktailEmoji = cocktailEmojis[Math.floor(Math.random() * cocktailEmojis.length)];
+
+        currentCocktail = {
+            name,
+            desc,
+            moods: [...selectedMoods],
+            date: new Date().toISOString(),
+            notes: '',
+            glassType: glassType.name,
+            emoji: cocktailEmoji
+        };
+
+        document.getElementById('cocktailName').innerText = name;
+        document.getElementById('cocktailDesc').innerText = `这是一杯专为你现在的${selectedMoods.map(m => m.title).join('与')}心情调制的饮品。${desc}`;
+        
+        const tags = document.getElementById('moodTags');
+        tags.innerHTML = selectedMoods.map(m => `<span class="px-4 py-2 bg-white/10 rounded-full text-sm">#${m.title}</span>`).join('');
+        
+        const color1 = selectedMoods[0].color;
+        const color2 = selectedMoods[selectedMoods.length - 1].color;
+        const container = document.getElementById('cocktailGlassContainer');
+        container.innerHTML = glassType.render(color1, color2, 'main');
+        container.innerHTML += '<div class="absolute top-4 right-4 text-xs text-white/50">✨ Magic Blend</div>';
+    }
+
+    function saveToLibrary() {
+        if (!currentCocktail) return;
+        currentCocktail.notes = document.getElementById('notesInput').value;
+        savedCocktails.push(currentCocktail);
+        localStorage.setItem('cocktails', JSON.stringify(savedCocktails));
+        goToLibrary();
+    }
+
+    function goToLibrary() {
+        goToPage('page4');
+        renderLibraryList();
+    }
+
+    function goBackFromLibrary() {
+        if (currentCocktail) {
+            goToPage('page3');
+        } else {
+            resetAndGoHome();
+        }
+    }
+
+    function renderLibraryList() {
+        const listContainer = document.getElementById('libraryList');
+        listContainer.innerHTML = '';
+
+        if (savedCocktails.length === 0) {
+            listContainer.innerHTML = `
+                <div class="text-center text-indigo-200/50 py-16">
+                    <div class="text-6xl mb-4">🍸</div>
+                    <p>还没有调制过酒哦~</p>
+                    <p class="text-xs mt-2">快去调制一杯专属你的心情鸡尾酒吧！</p>
+                </div>
+            `;
+            return;
+        }
+
+        const sortedCocktails = [...savedCocktails].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+        sortedCocktails.forEach((cocktail, index) => {
+            const date = new Date(cocktail.date);
+            const dateStr = `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+            const timeStr = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+            const color1 = cocktail.moods[0]?.color || '#667eea';
+            const color2 = cocktail.moods[cocktail.moods.length - 1]?.color || '#764ba2';
+            const glassType = glassTypes.find(g => g.name === cocktail.glassType) || glassTypes[0];
+
+            const item = document.createElement('div');
+            item.className = 'glass-card p-4 mb-3 cursor-pointer hover:bg-white/10 transition-all';
+            item.innerHTML = `
+                <div class="flex items-center gap-4">
+                    <div class="w-20 h-24 flex items-center justify-center" id="cocktail-thumb-${index}"></div>
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-1">
+                            <h3 class="font-bold text-white">${cocktail.name}</h3>
+                        </div>
+                        <div class="flex flex-wrap gap-1 mb-2">
+                            ${cocktail.moods.map(m => `<span class="text-xs px-2 py-0.5 bg-white/10 rounded-full">${m.title}</span>`).join('')}
+                        </div>
+                        <p class="text-xs text-indigo-200/70">${dateStr} ${timeStr}</p>
+                    </div>
+                    <div class="text-indigo-300">→</div>
+                </div>
+            `;
+            item.onclick = () => showModalDetail(cocktail);
+            listContainer.appendChild(item);
+
+            setTimeout(() => {
+                const thumbContainer = document.getElementById(`cocktail-thumb-${index}`);
+                if (thumbContainer) {
+                    thumbContainer.innerHTML = glassType.render(color1, color2, `thumb${index}`);
+                }
+            }, 0);
+        });
+    }
+
+    function showModalDetail(cocktail) {
+        const modal = document.getElementById('detailModal');
+        modal.classList.add('active');
+
+        document.getElementById('modalName').textContent = cocktail.name;
+        document.getElementById('modalNotes').textContent = cocktail.notes || '暂无笔记';
+        document.getElementById('modalDesc').textContent = cocktail.desc;
+
+        const color1 = cocktail.moods[0]?.color || '#667eea';
+        const color2 = cocktail.moods[cocktail.moods.length - 1]?.color || '#764ba2';
+        
+        const glassType = glassTypes.find(g => g.name === cocktail.glassType) || glassTypes[0];
+        document.getElementById('modalGlassContainer').innerHTML = glassType.render(color1, color2, 'modal');
+
+        const tags = document.getElementById('modalTags');
+        tags.innerHTML = cocktail.moods.map(m => `<span class="px-3 py-1 bg-white/10 rounded-full text-xs">${m.emoji} ${m.title}</span>`).join('');
+    }
+
+    function closeModal() {
+        document.getElementById('detailModal').classList.remove('active');
+    }
+
+    function resetAndGoHome() {
+        selectedMoods = [];
+        currentCocktail = null;
+        document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+        document.getElementById('startBtn').disabled = true;
+        document.getElementById('notesInput').value = '';
+        document.getElementById('starsContainer').innerHTML = '';
+        document.getElementById('bubblesContainer').innerHTML = '';
+        document.getElementById('liquidFill').style.height = '0';
+        goToPage('page1');
+    }
+
+    document.getElementById('detailModal').addEventListener('click', function(e) {
+        if (e.target === this) {
+            closeModal();
+        }
+    });
+
+    renderLibraryList();
+</script>
+
+</body>
+</html>
